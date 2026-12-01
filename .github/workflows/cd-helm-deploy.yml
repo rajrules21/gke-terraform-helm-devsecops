@@ -1,0 +1,90 @@
+name: Build, Scan & Atomic Helm Deploy to GKE
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target GKE environment
+        required: true
+        type: choice
+        options: [dev, prod]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Build, Scan & Deploy (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP via Workload Identity Federation (OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_CICD_SA_EMAIL }}
+
+      - name: Setup Cloud SDK & GKE Auth Plugin
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build Container Image
+        working-directory: app
+        run: |
+          IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/sre-${{ inputs.environment }}-docker/sre-api:${IMAGE_TAG}"
+          echo "IMAGE_URI=${IMAGE}" >> "$GITHUB_ENV"
+          docker build -t "${IMAGE}" .
+
+      - name: Trivy Gate Before Registry Push
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE_URI }}
+          scan-type: image
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
+      - name: Push Image to Artifact Registry
+        run: docker push "${IMAGE_URI}"
+
+      - name: Fetch GKE Cluster Credentials
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: sre-${{ inputs.environment }}-gke
+          location: ${{ inputs.environment == 'prod' && env.REGION || format('{0}-a', env.REGION) }}
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - name: Atomic Helm Upgrade & Rollout Verification
+        run: |
+          NAMESPACE="${{ inputs.environment }}-app"
+          REPO="${REGION}-docker.pkg.dev/${PROJECT_ID}/sre-${{ inputs.environment }}-docker/sre-api"
+
+          helm upgrade --install sre-api charts/sre-api \
+            --namespace "${NAMESPACE}" \
+            --create-namespace \
+            -f "charts/sre-api/values-${{ inputs.environment }}.yaml" \
+            --set "image.repository=${REPO}" \
+            --set "image.tag=${IMAGE_TAG}" \
+            --set "serviceAccount.gcpServiceAccount=sre-${{ inputs.environment }}-app-sa@${PROJECT_ID}.iam.gserviceaccount.com" \
+            --atomic \
+            --wait \
+            --timeout 5m
+
+      - name: Run Helm Smoke Test Hook
+        run: helm test sre-api --namespace "${{ inputs.environment }}-app"

@@ -1,0 +1,16 @@
+{{- if .Values.metrics.podMonitoring.enabled -}}
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: {{ include "sre-api.fullname" . }}-metrics
+  labels:
+    {{- include "sre-api.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "sre-api.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.metrics.podMonitoring.interval }}
+{{- end -}}

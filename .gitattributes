@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.py text=auto eol=lf
+*.tf text=auto eol=lf
+*.tfvars text=auto eol=lf
+*.yaml text=auto eol=lf
+*.yml text=auto eol=lf
+*.tpl text=auto eol=lf
+*.sh text=auto eol=lf
+*.md text=auto eol=lf
+Dockerfile text=auto eol=lf

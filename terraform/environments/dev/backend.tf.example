@@ -1,0 +1,9 @@
+# Rename to backend.tf and replace <YOUR_TFSTATE_BUCKET> before initializing remote state.
+# Keep GCS state buckets encrypted with versioning enabled.
+#
+# terraform {
+#   backend "gcs" {
+#     bucket = "<YOUR_TFSTATE_BUCKET>"
+#     prefix = "gke-platform/dev"
+#   }
+# }

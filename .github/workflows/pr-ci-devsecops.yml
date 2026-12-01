@@ -1,0 +1,133 @@
+name: PR CI & DevSecOps Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  terraform-devsecops:
+    name: Terraform Validate & IaC Security Scan
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        env: [dev, prod]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive terraform/
+
+      - name: Terraform Init & Validate (${{ matrix.env }})
+        working-directory: terraform/environments/${{ matrix.env }}
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: latest
+
+      - name: Run TFLint (${{ matrix.env }})
+        working-directory: terraform/environments/${{ matrix.env }}
+        run: |
+          tflint --init --config=../../.tflint.hcl
+          tflint --config=../../.tflint.hcl
+
+      - name: Trivy IaC Misconfiguration Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: terraform/
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
+  app-test-and-container-scan:
+    name: Python Tests, Docker Build, Trivy CVE Scan & SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies & run pytest
+        working-directory: app
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pytest
+
+      - name: Build hardened Docker image
+        working-directory: app
+        run: docker build -t sre-api:${{ github.sha }} .
+
+      - name: Trivy Container Vulnerability Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: sre-api:${{ github.sha }}
+          scan-type: image
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
+      - name: Generate CycloneDX SBOM
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: sre-api:${{ github.sha }}
+          format: cyclonedx
+          output: sbom-sre-api.json
+
+      - name: Upload SBOM Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-sre-api
+          path: sbom-sre-api.json
+
+  helm-lint-and-security:
+    name: Helm Lint, Render & K8s Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - name: Lint Helm Chart (dev & prod values)
+        run: |
+          helm lint charts/sre-api -f charts/sre-api/values-dev.yaml
+          helm lint charts/sre-api -f charts/sre-api/values-prod.yaml
+
+      - name: Render Prod Manifests for Static Security Scan
+        run: |
+          mkdir -p rendered
+          helm template sre-api charts/sre-api \
+            -f charts/sre-api/values-prod.yaml \
+            --namespace prod-app > rendered/prod-manifests.yaml
+
+      - name: Trivy Kubernetes Manifest Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: rendered/
+          exit-code: "1"
+          severity: CRITICAL,HIGH

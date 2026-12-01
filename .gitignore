@@ -1,0 +1,34 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+terraform.tfvars
+!terraform.tfvars.example
+
+# Helm & Security scan outputs
+charts/**/charts/
+*.tgz
+trivy-report*
+sbom*.json
+
+# Local env & OS
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

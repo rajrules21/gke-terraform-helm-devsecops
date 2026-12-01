@@ -1,0 +1,8 @@
+# Rename to backend.tf and replace <YOUR_TFSTATE_BUCKET> before initializing remote state.
+#
+# terraform {
+#   backend "gcs" {
+#     bucket = "<YOUR_TFSTATE_BUCKET>"
+#     prefix = "gke-platform/prod"
+#   }
+# }

@@ -1,0 +1,17 @@
+replicaCount: 1
+
+app:
+  env: dev
+  logLevel: DEBUG
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+
+podDisruptionBudget:
+  enabled: false
+
+metrics:
+  podMonitoring:
+    enabled: false

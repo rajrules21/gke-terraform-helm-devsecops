@@ -1,0 +1,11 @@
+project_id        = "your-gcp-project-id"
+region            = "us-central1"
+github_repository = "rajrules21/gke-terraform-helm-devsecops"
+alert_email       = "sre-alerts@example.com"
+
+master_authorized_networks = [
+  {
+    cidr_block   = "10.0.0.0/8"
+    display_name = "internal-vpc"
+  }
+]
