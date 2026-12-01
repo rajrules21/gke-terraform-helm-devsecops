@@ -6,6 +6,10 @@ An end-to-end **Site Reliability & DevSecOps Platform Engineering** project on *
 
 ## Architecture Overview
 
+### Topology View
+![GKE Terraform Helm DevSecOps Topology](./docs/architecture-drawio-style.png)
+
+### Detailed Component View
 ![GKE Terraform Helm DevSecOps Architecture](./docs/architecture.png)
 
 ---
@@ -53,8 +57,10 @@ gke-terraform-helm-devsecops/
 │           └── tests/
 │               └── test-connection.yaml   # Post-deploy `helm test` smoke check (/readyz & /metrics)
 ├── docs/
-│   ├── architecture.png                   # High-resolution platform & DevSecOps architecture diagram
-│   ├── architecture.svg                   # Editable vector source for the architecture diagram
+│   ├── architecture.png                   # Detailed platform & DevSecOps component diagram
+│   ├── architecture.svg                   # Editable vector source for the detailed diagram
+│   ├── architecture-drawio-style.png      # Topology / icon-flow architecture diagram
+│   ├── architecture-drawio-style.svg      # Editable vector source for the topology diagram
 │   ├── helm-guide.md                      # Hands-on Helm guide mapped directly to charts/sre-api/
 │   └── oidc-wif-setup.md                  # Keyless GitHub Actions -> GCP Workload Identity Federation guide
 └── terraform/
