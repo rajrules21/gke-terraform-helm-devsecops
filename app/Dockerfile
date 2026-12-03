@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Builder stage ----
+# Build dependencies in an isolated venv so pip/compilers are excluded from final image
 FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -16,6 +17,7 @@ RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt
 
 # ---- Hardened runtime stage ----
+# Minimal image running as dedicated non-root UID/GID 10001 on unprivileged port 8080
 FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

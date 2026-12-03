@@ -1,3 +1,4 @@
+# On-demand Terraform provisioning/destruction using keyless OIDC Workload Identity Federation.
 name: Terraform Infrastructure Pipeline
 
 on:
@@ -16,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  # Required so GitHub issues an OIDC JWT token for GCP Workload Identity Federation
   id-token: write
 
 jobs:

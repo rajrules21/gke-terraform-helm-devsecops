@@ -1,3 +1,5 @@
+# Continuous Delivery: build container, gate on Trivy CVE scan, push to Artifact Registry,
+# roll out atomically with Helm (--atomic), and verify live endpoints via helm test.
 name: Build, Scan & Atomic Helm Deploy to GKE
 
 on:

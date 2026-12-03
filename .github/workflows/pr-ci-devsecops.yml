@@ -1,3 +1,4 @@
+# Shift-left PR validation & DevSecOps security gate (runs offline without GCP credentials).
 name: PR CI & DevSecOps Gate
 
 on:
@@ -11,6 +12,7 @@ permissions:
   security-events: write
 
 jobs:
+  # Job 1: Validate Terraform syntax, linting, and scan HCL for cloud misconfigurations
   terraform-devsecops:
     name: Terraform Validate & IaC Security Scan
     runs-on: ubuntu-latest

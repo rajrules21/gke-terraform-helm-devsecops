@@ -32,3 +32,6 @@ sbom*.json
 !.env.example
 .DS_Store
 Thumbs.db
+
+# Local study notes
+SRE-STUDY-GUIDE.md

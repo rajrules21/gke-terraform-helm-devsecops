@@ -5,10 +5,12 @@ metadata:
   labels:
     {{- include "sre-api.labels" . | nindent 4 }}
 spec:
+  # Omit static replicas when HPA is enabled so helm upgrades do not reset live autoscaled counts
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   revisionHistoryLimit: 5
+  # Zero-downtime strategy: bring up a surge pod before draining any existing pod
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -22,12 +24,14 @@ spec:
       labels:
         {{- include "sre-api.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/version: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
+      # Hash ConfigMap contents so ConfigMap edits automatically trigger a rolling pod update
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       serviceAccountName: {{ include "sre-api.serviceAccountName" . }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
       terminationGracePeriodSeconds: 30
+      # Pod-level hardening: run non-root UID 10001 with RuntimeDefault seccomp
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -36,6 +40,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       {{- if .Values.affinity.podAntiAffinityPreferred }}
+      # Spread replicas across distinct nodes/zones for high availability
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -57,6 +62,7 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "sre-api.fullname" . }}-config
+          # Sleep briefly before SIGTERM so Service/NEG endpoints finish deregistering cleanly
           lifecycle:
             preStop:
               exec:
@@ -79,6 +85,7 @@ spec:
             failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          # Lock down container rootfs; only /tmp emptyDir is writable at runtime
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

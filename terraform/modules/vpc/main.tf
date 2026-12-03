@@ -1,9 +1,11 @@
+# Custom VPC without auto-created regional subnets to avoid CIDR collisions
 resource "google_compute_network" "this" {
   name                    = "${var.name_prefix}-vpc"
   project                 = var.project_id
   auto_create_subnetworks = false
 }
 
+# Subnet with Private Google Access (bypasses Cloud NAT for Google APIs) and IP-alias secondary ranges
 resource "google_compute_subnetwork" "gke" {
   name                     = "${var.name_prefix}-gke-subnet"
   project                  = var.project_id
@@ -22,6 +24,7 @@ resource "google_compute_subnetwork" "gke" {
     ip_cidr_range = var.services_cidr
   }
 
+  # Enable VPC Flow Logs for network visibility and security auditing
   log_config {
     aggregation_interval = "INTERVAL_5_SEC"
     flow_sampling        = 0.5
@@ -29,6 +32,7 @@ resource "google_compute_subnetwork" "gke" {
   }
 }
 
+# Cloud Router + Cloud NAT provide controlled outbound internet access for private GKE nodes
 resource "google_compute_router" "nat_router" {
   name    = "${var.name_prefix}-nat-router"
   project = var.project_id

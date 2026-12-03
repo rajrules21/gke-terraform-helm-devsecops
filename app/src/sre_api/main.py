@@ -19,6 +19,7 @@ if not logger.handlers:
     logger.addHandler(handler)
 logger.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
 
+# Prometheus counters and latency histograms exposed at /metrics for Managed Prometheus
 REQUEST_COUNT = Counter(
     "http_requests_total",
     "Total HTTP requests processed",
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
     application = FastAPI(title="SRE GKE API", version=app_version)
     application.state.ready = ready_flag
 
+    # Record request latency, HTTP status counts, and single-line JSON logs (skipping /metrics scrapes)
     @application.middleware("http")
     async def telemetry_middleware(request: Request, call_next: Any) -> Response:
         start = time.perf_counter()
@@ -74,16 +76,19 @@ def create_app() -> FastAPI:
             "pod": socket.gethostname(),
         }
 
+    # Liveness probe endpoint: verifies the Python process and event loop are responsive
     @application.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "alive"}
 
+    # Readiness probe endpoint: returns 503 when APP_READY=false to pull pod from Service endpoints
     @application.get("/readyz")
     async def readyz() -> Response:
         if not application.state.ready:
             return JSONResponse(status_code=503, content={"status": "not_ready"})
         return JSONResponse(status_code=200, content={"status": "ready"})
 
+    # Scrape endpoint consumed by GKE Managed Service for Prometheus (PodMonitoring)
     @application.get("/metrics")
     async def metrics() -> Response:
         return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)

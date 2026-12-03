@@ -16,11 +16,13 @@ resource "google_container_cluster" "this" {
     channel = "REGULAR"
   }
 
+  # VPC-native IP allocation using the secondary Pod/Service subnet ranges
   ip_allocation_policy {
     cluster_secondary_range_name  = var.pods_range_name
     services_secondary_range_name = var.services_range_name
   }
 
+  # Keep worker nodes private (no external IPs); restrict API endpoint via authorized networks
   private_cluster_config {
     enable_private_nodes    = true
     enable_private_endpoint = false
@@ -37,10 +39,12 @@ resource "google_container_cluster" "this" {
     }
   }
 
+  # Enable GKE Workload Identity so Kubernetes ServiceAccounts impersonate GCP IAM SAs
   workload_identity_config {
     workload_pool = "${var.project_id}.svc.id.goog"
   }
 
+  # Enforce Kubernetes NetworkPolicy rules using Calico
   network_policy {
     enabled  = true
     provider = "CALICO"
@@ -62,6 +66,7 @@ resource "google_container_cluster" "this" {
     enable_components = ["SYSTEM_COMPONENTS", "WORKLOADS"]
   }
 
+  # Enable Cloud Managed Service for Prometheus to scrape PodMonitoring /metrics endpoints
   monitoring_config {
     enable_components = ["SYSTEM_COMPONENTS", "WORKLOADS"]
     managed_prometheus {
@@ -72,6 +77,7 @@ resource "google_container_cluster" "this" {
   resource_labels = var.labels
 }
 
+# Dedicated autoscaling worker node pool with Shielded VM security and GKE metadata interception
 resource "google_container_node_pool" "primary" {
   name       = "${var.cluster_name}-pool"
   project    = var.project_id
